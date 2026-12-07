@@ -46,7 +46,7 @@
 #define HW_VER   52
 #define FW_MAJOR 3
 #define FW_MINOR 72
-#define FW_REL   51
+#define FW_REL   52
 
 /*
  * Bootloader enable switch

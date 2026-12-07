@@ -8,10 +8,12 @@ MF := $(MAKEFILE_LIST)
 
 ### You can change the built-in LEDs and switches here. ###
 
-BUILDOPT = --build-property "build.buildopt=-DNDEBUG=1" 
+BUILDOPT = --clean --warnings all --build-path build --build-property "build.buildopt=-DNDEBUG=1"
 BUILTIN_LA7_SF6 = $(BUILDOPT) --build-property "build.console_select=-DSerial=Serial0A -DLED_BUILTIN=PIN_PA7 -DSW_BUILTIN=PIN_PF6"
-BUILTIN_LC3_SF6 = $(BUILDOPT) --build-property "build.console_select=-DSerial=Serial1C -DLED_BUILTIN=PIN_PC3 -DSW_BUILTIN=PIN_PF6"
+BUILTIN_LC3_SF6 = $(BUILDOPT) --build-property "build.console_select=-DSerial=Serial0D -DLED_BUILTIN=PIN_PC3 -DSW_BUILTIN=PIN_PF6"
 BUILTIN_LF2_SF6 = $(BUILDOPT) --build-property "build.console_select=-DSerial=Serial1C -DLED_BUILTIN=PIN_PF2 -DSW_BUILTIN=PIN_PF6"
+BUILTIN_LD3_SF6 = $(BUILDOPT) --build-property "build.console_select=-DSerial=Serial1C -DLED_BUILTIN=PIN_PD3 -DSW_BUILTIN=PIN_PF6"
+BUILTIN_LD3_SA5 = $(BUILDOPT) --build-property "build.console_select=-DSerial=Serial1C -DLED_BUILTIN=PIN_PD3 -DSW_BUILTIN=PIN_PA5"
 
 ### arduino-cli @1.0.x is required. ###
 
@@ -57,21 +59,29 @@ endif
 	ls -la hex/$(TARGET)$*.*
 
 build/$(TARGET)_LA7_SF6.ino.elf: src/$(SRCS:.cpp=.o) src/$(SRCS:.c=.o)
-	$(ACLIPATH)arduino-cli compile $(FQBN) $(BUILTIN_LA7_SF6) $(SDKURL) --build-path build
+	$(ACLIPATH)arduino-cli compile $(FQBN) $(BUILTIN_LA7_SF6) $(SDKURL)
 	@mv -f build/$(TARGET).ino.elf $@
 
 build/$(TARGET)_LC3_SF6.ino.elf: src/$(SRCS:.cpp=.o) src/$(SRCS:.c=.o)
-	$(ACLIPATH)arduino-cli compile $(FQBN) $(BUILTIN_LC3_SF6) $(SDKURL) --build-path build
+	$(ACLIPATH)arduino-cli compile $(FQBN) $(BUILTIN_LC3_SF6) $(SDKURL)
 	@mv -f build/$(TARGET).ino.elf $@
 
 build/$(TARGET)_LF2_SF6.ino.elf: src/$(SRCS:.cpp=.o) src/$(SRCS:.c=.o)
-	$(ACLIPATH)arduino-cli compile $(FQBN) $(BUILTIN_LF2_SF6) $(SDKURL) --build-path build
+	$(ACLIPATH)arduino-cli compile $(FQBN) $(BUILTIN_LF2_SF6) $(SDKURL)
+	@mv -f build/$(TARGET).ino.elf $@
+
+build/$(TARGET)_LD3_SF6.ino.elf: src/$(SRCS:.cpp=.o) src/$(SRCS:.c=.o)
+	$(ACLIPATH)arduino-cli compile $(FQBN) $(BUILTIN_LD3_SF6) $(SDKURL)
+	@mv -f build/$(TARGET).ino.elf $@
+
+build/$(TARGET)_LD3_SA5.ino.elf: src/$(SRCS:.cpp=.o) src/$(SRCS:.c=.o)
+	$(ACLIPATH)arduino-cli compile $(FQBN) $(BUILTIN_LD3_SA5) $(SDKURL)
 	@mv -f build/$(TARGET).ino.elf $@
 
 clean:
 	@touch ./build/__temp
 	rm -rf ./build/*
 
-all: hex/$(TARGET)_LA7_SF6.hex hex/$(TARGET)_LC3_SF6.hex hex/$(TARGET)_LF2_SF6.hex clean
+all: hex/$(TARGET)_LA7_SF6.hex hex/$(TARGET)_LC3_SF6.hex hex/$(TARGET)_LF2_SF6.hex hex/$(TARGET)_LD3_SF6.hex hex/$(TARGET)_LD3_SA5.hex clean
 
 # end of script

@@ -11,10 +11,9 @@
 
 ### Recent Updates
 
-3.72.51 (26/11/14)
-- Compliance with SDK 0.4.12
-- Corrected USB descriptor, improved compatibility with libusb
-- Removed debugging code, as it is no longer functioning properly.
+3.72.52 (26/12/07)
+- Improved EDBG parser
+- Added pre-compiled Hex
 
 ## Reasons for development
 
