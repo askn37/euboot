@@ -37,7 +37,7 @@ namespace USB {
 
   // MARK: Descroptor
 
-  const wchar_t PROGMEM mstring[] = L"euboot:CMSIS-DAP:EDBG";
+  const wchar_t PROGMEM mstring[] = L"euboot mEDBG CMSIS-DAP";
 
   const USB_Device_Descriptor_t PROGMEM device_descriptor = {
     /* This device descriptor contains. */
@@ -186,10 +186,10 @@ namespace USB {
     }
     else if (_index == 0x0300) {  /* LANGUAGE */
       _size = 4;
-      *_buffer = 0x04090304UL;
+      _CAPS32(*_buffer)->dword = 0x04090304UL;
       return _size;
     }
-    else if (_index == 0x0301) {  /* iString */
+    else if (_type == 0x03) {     /* iString */
       _pgmem = (uint8_t*)&mstring;
       _size = sizeof(mstring);
       *_buffer++ = (uint8_t)_size;

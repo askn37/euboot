@@ -56,6 +56,7 @@ namespace JTAG {
     uint8_t _cmd = EP_MEM.dap_data[0];
     uint8_t _sub = EP_MEM.dap_data[1];
     USB::ep_dpi_pending();
+    EP_MEM.dap_data[1] = 0x00;      /* EDBG_RSP_OK */
 
     /*** EDBG Payload ***/
     /*
@@ -69,38 +70,22 @@ namespace JTAG {
       uint8_t _endf = _sub & 0x0F;
       uint8_t _frag = _sub >> 4;
       uint8_t _size = EP_MEM.dap_data[3];
-      size_t  _ofst = (_frag - 1) * 60;
-      if (_endf >= 10) {
-        /* Only a maximum of 540 bytes : 9 fragment records is accepted. */
-        EP_MEM.dap_data[1] = 0x00;  /* EDBG_RSP_FAIL */
-      }
-      else {
-        /* Detect the first chunk. */
-        if (_frag == 1) _packet_chunks = 0;
-        ++_packet_chunks;
-        memcpy(&packet.rawData[_ofst], &EP_MEM.dap_data[4], _size);
-        EP_MEM.dap_data[1] = 0x01;  /* EDBG_RSP_OK */
-        if (_endf == _frag) {       /* end of defragment */
-          _packet_length = _ofst + _size;
-          if (_packet_chunks == _endf) {
-            /* True if an EDBG Payload is received. */
-            _packet_endfrag = 0;
-            _result = true;
-          }
-          else {
-            /* A missing chunk is detected, so an error is returned. */
-            EP_MEM.dap_data[1] = 0x00;  /* EDBG_RSP_FAIL */
-          }
+      if (_frag == 1) _packet_offset = 0; /* Detect the first chunk. */
+      if ((_packet_offset + _size) <= sizeof(packet.rawData) ) {
+        memcpy(&packet.rawData[_packet_offset], &EP_MEM.dap_data[4], _size);
+        _packet_offset += _size;
+        if (_endf == _frag) {         /* end of defragment */
+          _packet_length = _packet_offset;
+          /* True if an EDBG Payload is received. */
+          EP_MEM.dap_data[1] = 0x01;  /* EDBG_RSP_COMP */
+          _packet_endfrag = 0;
+          _result = true;
         }
       }
     }
     else if (_cmd == 0x81) {        /* DAP_EDBG_VENDOR_AVR_RSP */
       EP_MEM.dap_data[2] = 0;       /* Always zero */
-      if (_packet_endfrag == 0) {
-        EP_MEM.dap_data[1] = 0;
-        EP_MEM.dap_data[3] = 0;
-      }
-      else {
+      if (_packet_endfrag != 0) {
         memcpy(&EP_MEM.dap_data[4], &packet.in.token + (_packet_fragment * 60), 60);
         EP_MEM.dap_data[1] = ((++_packet_fragment) << 4) | _packet_endfrag;
         EP_MEM.dap_data[3] = _packet_fragment == _packet_endfrag ? _packet_length : 60;
@@ -126,22 +111,13 @@ namespace JTAG {
     else if (_cmd == 0x02) {        /* DAP_CMD_CONNECT */
       /* EP_MEM.dap_data[1] == CONN_TYPE */
       /* Here, the response is returned without processing. */
-    }
-    else if (_cmd == 0x01           /* DAP_CMD_HOSTSTATUS */
-          && _sub == 0x00) {        /* DAP_LED_CONNECT */
-      /* EP_MEM.dap_data[2] == LED_ON/OFF */
-      /* Here, the response is returned without processing. */
       _led_next = 0b11111111;
-      // TCA0_SINGLE_PER = F_CPU / 1024 / 20;
     }
     else if (_cmd == 0x03) {        /* DAP_CMD_DISCONNECT */
       /* Here, the response is returned without processing. */
       loop_until_bit_is_clear(WDT_STATUS, WDT_SYNCBUSY_bp);
       _PROTECTED_WRITE(WDT_CTRLA, WDT_PERIOD_128CLK_gc);
       GPCONF = GPCONF_FAIL_bm;
-    }
-    else {
-      EP_MEM.dap_data[1] = 0x00;    /* other 0 length result */
     }
     USB::complete_dap_out();
     return _result; /* True if an EDBG Payload is received. */
@@ -179,8 +155,8 @@ namespace JTAG {
           packet.in.wValue = SYS::get_vdd();
         }
       }
-      packet.in.res = 0x184;        /* RSP3_DATA */
-      _rspsize = _length + 1;
+      packet.in.res = 0x284;        /* RSP3_DATA */
+      _rspsize = _length + 2;
     }
     else if (_cmd == 0x10) {        /* CMD3_SIGN_ON */
       _jtag_arch = 0;
@@ -216,15 +192,14 @@ namespace JTAG {
     uint8_t _index   = packet.out.index;
     uint8_t _length  = packet.out.length;
     if (_cmd == 0x01) {             /* CMD3_SET_PARAMETER */
-      uint16_t _data = packet.out.wValue & 0xFF;
       if (_section == 0) {          /* SET_GET_CTXT_CONFIG */
         if (_index == 0) {          /* PARM3_ARCH */
-          _jtag_arch = _data;       /* 5:UPDI 3:PDI */
+          _jtag_arch = packet.out.bState; /* 5:UPDI 3:PDI */
         }
       }
       else if (_section == 1) {     /* SET_GET_CTXT_PHYSICAL */
         if (_index == 0) {          /* PARM3_CONNECTION */
-          _jtag_conn = _data;       /* 8:PARM3_CONN_UPDI */
+          _jtag_conn = packet.out.bState; /* 8:PARM3_CONN_UPDI */
         }
       }
       else if (_section == 2) {     /* SET_GET_CTXT_DEVICE */
@@ -237,20 +212,20 @@ namespace JTAG {
     else if (_cmd == 0x02) {        /* CMD3_GET_PARAMETER */
       if (_section == 0) {          /* SET_GET_CTXT_CONFIG */
         if (_index == 0) {          /* PARM3_ARCH */
-          packet.in.data[0] = _jtag_arch;
+          packet.in.wValue = _jtag_arch;
         }
       }
       else if (_section == 1) {     /* SET_GET_CTXT_PHYSICAL */
         if (_index == 0) {          /* PARM3_CONNECTION */
           /* This is a stub that is called but not used. */
-          packet.in.data[0] = _jtag_conn;
+          packet.in.wValue = _jtag_conn;
         }
         else if (_index == 0x31) {  /* PARM3_CLK_XMEGA_PDI */
           packet.in.wValue = _bootsize;
         }
       }
-      packet.in.res = 0x184;        /* RSP3_DATA */
-      _rspsize = _length + 1;
+      packet.in.res = 0x284;        /* RSP3_DATA */
+      _rspsize = _length + 2;
     }
     /* AVR-DU series support */
     else if (_jtag_arch == 0x05) _rspsize = NVM::V4::jtag_scope_updi();

@@ -38,9 +38,9 @@ namespace /* NAMELESS */ {
 
   /* JTAG packet payload */
   NOINIT JTAG_Packet_t packet;
+  NOINIT size_t  _packet_offset;
   NOINIT size_t  _packet_length;
   NOINIT uint8_t _packet_fragment;
-  NOINIT uint8_t _packet_chunks;
   NOINIT uint8_t _packet_endfrag;
 
   /* JTAG parameter */
@@ -63,12 +63,10 @@ namespace /* NAMELESS */ {
 /* the output binary if built with `-nostartfiles`. */
 /* Provides an SPM snippet compatible with bootloaders 3.71. */
 
-__attribute__((used))
-int main (void);
+USED int main (void);
 
-__attribute__((used))
 __attribute__((section (".vectors")))
-void nvm_cmd (uint8_t /* _nvm_cmd */) {
+USED void nvm_cmd (uint8_t /* _nvm_cmd */) {
   /* R24 <- _nvm_cmd */
   __asm__ __volatile__ (
     R"#ASM#(
@@ -87,12 +85,9 @@ void nvm_cmd (uint8_t /* _nvm_cmd */) {
   );
 }
 
-__attribute__((used))
 __attribute__((naked))
-__attribute__((noinline))
-__attribute__((noreturn))
 __attribute__((section (".vectors")))
-void vectors (void) {
+USED NOINLINE NORETURN void vectors (void) {
   __asm__ __volatile__ (
     R"#ASM#(
       RJMP  main      ; $0000
